@@ -656,6 +656,9 @@ func _show_motion_settings() -> void:
 	if OS.get_name() == "macOS":
 		var mac_note := Ui.label(rows, "Mac：Xbox 手柄请在“系统设置 → 蓝牙”中配对（macOS 不支持 Xbox 有线连接）。若在 Godot 编辑器中运行，请关闭“嵌入游戏”后再试。", 15, Ui.MUTED)
 		mac_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	elif DeviceProfile.is_steamos():
+		var deck_note := Ui.label(rows, "SteamOS：在游戏模式中请使用 Steam 输入的默认手柄配置（Xbox 布局）。体感转向需要在 Steam 中把陀螺仪映射为手柄输入后才能使用。", 15, Ui.MUTED)
+		deck_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vibration_toggle = Ui.menu_button(rows, "", _toggle_vibration)
 	var instructions := Ui.label(rows, "体感转向：像转方向盘一样扭动掌机。按平常姿势握住后，用 R3 / G 校准中位。", 16, Ui.MUTED)
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

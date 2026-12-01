@@ -1,16 +1,19 @@
 #!/bin/sh
 # Package a CarRacing release: Windows single EXE and full ZIP, separate
-# Apple Silicon and Intel macOS ZIPs, the license pack, BUILD_INFO.json and
-# SHA256SUMS.txt. Runs on macOS (needs lipo, codesign and ditto).
+# Apple Silicon and Intel macOS ZIPs, the SteamOS / Linux tarball, the license
+# pack, BUILD_INFO.json and SHA256SUMS.txt. Runs on macOS (needs lipo,
+# codesign and ditto).
 #
-# usage: tools/package_release.sh <version, e.g. v0.2.7> <CarRacing.exe> <universal CarRacing.app> <output dir>
+# usage: tools/package_release.sh <version, e.g. v0.2.8> <CarRacing.exe> <universal CarRacing.app> \
+#            <CarRacing.x86_64> <output dir>
 set -eu
 
 version=$1
 windows_exe=$2
 universal_app=$3
-mkdir -p "$4"
-out=$(cd "$4" && pwd)
+linux_binary=$4
+mkdir -p "$5"
+out=$(cd "$5" && pwd)
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -47,6 +50,13 @@ cp "$windows_exe" "$work/packages/Windows/CarRacing.exe"
 cp "$windows_exe" "$out/CarRacing-Windows-x64.exe"
 (cd "$docs" && zip -q -r -X "$out/THIRD_PARTY_LICENSES.zip" LICENSES)
 
+# SteamOS / Linux: a tarball keeps the executable bit through extraction.
+mkdir -p "$work/packages/CarRacing-SteamOS"
+add_docs "$work/packages/CarRacing-SteamOS"
+cp "$linux_binary" "$work/packages/CarRacing-SteamOS/CarRacing.x86_64"
+chmod 755 "$work/packages/CarRacing-SteamOS/CarRacing.x86_64"
+(cd "$work/packages" && COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 -czf "$out/CarRacing-SteamOS-x86_64.tar.gz" CarRacing-SteamOS)
+
 exe_sha=$(shasum -a 256 "$out/CarRacing-Windows-x64.exe" | cut -d' ' -f1)
 godot_version=$("${GODOT:-godot}" --version 2>/dev/null | tail -n 1 | tr -d '\r')
 cat > "$out/BUILD_INFO.json" <<EOF
@@ -60,7 +70,8 @@ cat > "$out/BUILD_INFO.json" <<EOF
   "targets": [
     "macOS Apple Silicon (arm64), thinned from the universal export",
     "macOS Intel (x86_64), thinned from the universal export",
-    "Windows x86_64, embedded PCK (single EXE), custom icon and version resources"
+    "Windows x86_64, embedded PCK (single EXE), custom icon and version resources",
+    "SteamOS / Linux x86_64, embedded PCK (single executable)"
   ],
   "macos_signing": "ad-hoc with hardened runtime, not notarized",
   "windows_exe_sha256": "$exe_sha"
@@ -68,5 +79,6 @@ cat > "$out/BUILD_INFO.json" <<EOF
 EOF
 
 (cd "$out" && shasum -a 256 CarRacing-Windows-x64.exe CarRacing-Windows-x64.zip \
-	CarRacing-macOS-AppleSilicon.zip CarRacing-macOS-Intel.zip THIRD_PARTY_LICENSES.zip BUILD_INFO.json > SHA256SUMS.txt)
+	CarRacing-macOS-AppleSilicon.zip CarRacing-macOS-Intel.zip CarRacing-SteamOS-x86_64.tar.gz \
+	THIRD_PARTY_LICENSES.zip BUILD_INFO.json > SHA256SUMS.txt)
 ls -l "$out"

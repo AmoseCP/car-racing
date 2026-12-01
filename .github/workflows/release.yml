@@ -1,6 +1,7 @@
 name: Release builds
 
-# Builds the Windows EXE and the Apple Silicon / Intel macOS apps in the cloud,
+# Builds the Windows EXE, the Apple Silicon / Intel macOS apps and the SteamOS /
+# Linux executable in the cloud,
 # launches each package on a matching machine, and only then uploads them to
 # the GitHub release.
 #
@@ -73,18 +74,23 @@ jobs:
           # A fresh checkout imports every texture and model once.
           "$GODOT" --headless --path . --import || "$GODOT" --headless --path . --import
 
-      - name: Export Windows and macOS
+      - name: Export Windows, macOS and SteamOS / Linux
         run: |
-          mkdir -p export/windows export/macos
+          mkdir -p export/windows export/macos export/linux
           "$GODOT" --headless --path . --export-release "Windows x64" "$PWD/export/windows/CarRacing.exe"
           "$GODOT" --headless --path . --export-release "macOS Universal" "$PWD/export/macos/CarRacing.app"
+          "$GODOT" --headless --path . --export-release "Linux x86_64 (SteamOS)" "$PWD/export/linux/CarRacing.x86_64"
           test -s export/windows/CarRacing.exe
+          test -s export/linux/CarRacing.x86_64
           lipo -archs export/macos/CarRacing.app/Contents/MacOS/CarRacing
+          file export/linux/CarRacing.x86_64
 
       - name: Package release files
         env:
           BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: sh tools/package_release.sh "${{ steps.version.outputs.version }}" export/windows/CarRacing.exe export/macos/CarRacing.app dist
+        run: >-
+          sh tools/package_release.sh "${{ steps.version.outputs.version }}"
+          export/windows/CarRacing.exe export/macos/CarRacing.app export/linux/CarRacing.x86_64 dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -104,14 +110,20 @@ jobs:
         include:
           - label: Windows x64
             os: windows-latest
+            kind: windows
           - label: macOS Apple Silicon
             os: macos-15
+            kind: macos
             package: CarRacing-macOS-AppleSilicon
             arch: arm64
           - label: macOS Intel
             os: macos-15-intel
+            kind: macos
             package: CarRacing-macOS-Intel
             arch: x86_64
+          - label: SteamOS / Linux x86_64
+            os: ubuntu-latest
+            kind: linux
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,14 +137,25 @@ jobs:
       - name: Launch the game
         shell: bash
         run: |
-          if [ -n "${{ matrix.package }}" ]; then
-            ditto -x -k "dist/${{ matrix.package }}.zip" unpacked
-            app="unpacked/${{ matrix.package }}/CarRacing.app"
-            codesign --verify --deep --strict "$app"
-            bash tools/ci/smoke_test.sh "$app/Contents/MacOS/CarRacing" "${{ matrix.arch }}"
-          else
-            bash tools/ci/smoke_test.sh dist/CarRacing-Windows-x64.exe
-          fi
+          case "${{ matrix.kind }}" in
+            macos)
+              ditto -x -k "dist/${{ matrix.package }}.zip" unpacked
+              app="unpacked/${{ matrix.package }}/CarRacing.app"
+              codesign --verify --deep --strict "$app"
+              bash tools/ci/smoke_test.sh "$app/Contents/MacOS/CarRacing" "${{ matrix.arch }}"
+              ;;
+            linux)
+              mkdir unpacked
+              tar -xzf dist/CarRacing-SteamOS-x86_64.tar.gz -C unpacked
+              binary=unpacked/CarRacing-SteamOS/CarRacing.x86_64
+              test -x "$binary"
+              file "$binary"
+              bash tools/ci/smoke_test.sh "$binary"
+              ;;
+            windows)
+              bash tools/ci/smoke_test.sh dist/CarRacing-Windows-x64.exe
+              ;;
+          esac
 
   publish:
     name: Publish to the GitHub release

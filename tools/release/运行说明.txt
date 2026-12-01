@@ -3,6 +3,8 @@ CarRacing {{VERSION}}
 macOS：双击 CarRacing.app。首次打开若被拦截，请右键 → 打开。
       M 系列芯片请用 Apple Silicon 版，Intel 芯片请用 Intel 版（「关于本机」可查看芯片）。
 Windows 电脑/掌机：运行 CarRacing.exe（单文件，资源已内嵌）。
+SteamOS 掌机（Steam Deck 等）：在桌面模式中把 CarRacing.x86_64 添加为非 Steam 游戏，
+      然后回到游戏模式启动（详见 README）。
 无需安装 Godot。
 
 键盘：WASD / 方向键驾驶；空格：刹车；S / ↓：刹车并倒车；Q：手刹；Shift：氮气；
