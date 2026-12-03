@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the official Godot editor and the Windows/macOS/Linux export templates on
+# Install the official Godot editor and the desktop and Web export templates on
 # a macOS machine, verifying both downloads against Godot's SHA-512 sums.
 # Downloads are kept in $GODOT_CACHE so CI can cache them between runs.
 #
@@ -29,6 +29,6 @@ unzip -q "$editor"
 target="$HOME/Library/Application Support/Godot/export_templates/${version}.stable"
 mkdir -p "$target"
 unzip -q -o -j "$templates" templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe \
-	templates/linux_release.x86_64 -d "$target"
+	templates/linux_release.x86_64 templates/web_nothreads_release.zip -d "$target"
 
 echo "$cache/Godot.app/Contents/MacOS/Godot"

@@ -1,0 +1,58 @@
+name: Publish web game
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-stable-macos
+      - name: Install Godot
+        run: |
+          godot=$(sh tools/ci/install_godot.sh | tail -n 1)
+          test -x "$godot"
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Export Web
+        run: |
+          "$GODOT" --headless --path . --import
+          mkdir -p builds/web
+          "$GODOT" --headless --path . --export-release Web "$PWD/builds/web/index.html"
+          test -s builds/web/index.html
+          test -s builds/web/index.wasm
+          test -s builds/web/index.pck
+          cp -R licenses builds/web/licenses
+          cp racing_prototype/art/CREDITS.txt builds/web/licenses/ART-CREDITS.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: builds/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
