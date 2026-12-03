@@ -57,7 +57,7 @@ func configure(track: Node3D, car: CharacterBody3D, overtaking := false) -> void
 				car_node.cruise_speed = 6.7 + index * 0.55
 				overtake_targets.append(car_node)
 				var marker := Label3D.new()
-				marker.text = "目标 %d" % index
+				marker.text = GameText.text("目标 %d") % index
 				marker.font = Ui.UI_FONT
 				marker.font_size = 46
 				marker.pixel_size = 0.01
@@ -273,11 +273,11 @@ func _approach_info(nose: Vector3) -> String:
 		match site.kind:
 			RoadControl.Kind.SIGNAL:
 				match site.phase:
-					RoadControl.Phase.RED: return "前方红灯 · 停车"
-					RoadControl.Phase.AMBER: return "前方黄灯"
-					_: return "前方绿灯"
+					RoadControl.Phase.RED: return GameText.text("前方红灯 · 停车")
+					RoadControl.Phase.AMBER: return GameText.text("前方黄灯")
+					_: return GameText.text("前方绿灯")
 			RoadControl.Kind.STOP:
-				return "停车标志 · 在停止线前停稳"
+				return GameText.text("停车标志 · 在停止线前停稳")
 			RoadControl.Kind.CROSSWALK:
-				return "行人正在过街 · 让行" if site.pedestrians_present else "前方人行横道"
+				return GameText.text("行人正在过街 · 让行") if site.pedestrians_present else GameText.text("前方人行横道")
 	return ""

@@ -139,19 +139,19 @@ func _draw_column() -> void:
 	var boost := clampf(_car.boost_time / _boost_seconds, 0.0, 1.0)
 	if _car.nitro_active:
 		boost = 1.0
-	_draw_lamp(Vector2(COLUMN_X - 26.0, y + 10.0), "车灯", HEADLIGHT, 1.0 if _car.headlights_on else 0.0)
-	_draw_lamp(Vector2(COLUMN_X + 26.0, y + 10.0), "加速", Ui.GREEN, boost)
+	_draw_lamp(Vector2(COLUMN_X - 26.0, y + 10.0), GameText.text("车灯"), HEADLIGHT, 1.0 if _car.headlights_on else 0.0)
+	_draw_lamp(Vector2(COLUMN_X + 26.0, y + 10.0), GameText.text("加速"), Ui.GREEN, boost)
 	y += 26.0
-	var nitro_caption := "漂移" if _car.drifting else "氮气"
+	var nitro_caption := GameText.text("漂移") if _car.drifting else GameText.text("氮气")
 	var nitro_color := NITRO.lightened(0.35) if _car.nitro >= 1.0 or _car.drifting else NITRO
 	_draw_bar(y, nitro_caption, nitro_color, _car.nitro, Ui.GREEN if _car.drifting else Ui.MUTED)
 	y += 15.0
 	if fuel >= 0.0:
 		var low := fuel < 0.2
-		_draw_bar(y, "燃油", WARNING if low else FUEL, fuel, WARNING if low else Ui.MUTED)
+		_draw_bar(y, GameText.text("燃油"), WARNING if low else FUEL, fuel, WARNING if low else Ui.MUTED)
 		y += 15.0
-	_draw_bar(y, "油门", Ui.GREEN, maxf(0.0, _car.throttle), Ui.MUTED, 6.0)
-	_draw_bar(y + 12.0, "刹车", WARNING, maxf(0.0, -_car.throttle), Ui.MUTED, 6.0)
+	_draw_bar(y, GameText.text("油门"), Ui.GREEN, maxf(0.0, _car.throttle), Ui.MUTED, 6.0)
+	_draw_bar(y + 12.0, GameText.text("刹车"), WARNING, maxf(0.0, -_car.throttle), Ui.MUTED, 6.0)
 
 
 func _draw_turn_arrow(center: Vector2, side: int, lit: bool) -> void:
@@ -198,7 +198,8 @@ func _draw_bar(top: float, caption: String, color: Color, level: float, caption_
 		thickness := 8.0) -> void:
 	var left := COLUMN_X - 49.0
 	_draw_text(Vector2(left, top + 9.0), caption, 11, caption_color)
-	var bar := Rect2(left + 27.0, top + (12.0 - thickness) * 0.5 + 1.0, 71.0, thickness)
+	var label_width := 33.0 if GameText.locale == GameText.ENGLISH else 27.0
+	var bar := Rect2(left + label_width, top + (12.0 - thickness) * 0.5 + 1.0, 98.0 - label_width, thickness)
 	draw_rect(bar, LAMP_OFF, true, -1.0, true)
 	if level > 0.01:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(level, 0.0, 1.0), bar.size.y)), color, true, -1.0, true)

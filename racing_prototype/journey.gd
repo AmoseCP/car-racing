@@ -96,7 +96,7 @@ func _ready() -> void:
 	_car.drift_finished.connect(_on_drift_finished)
 	_car.set_spawn(_spawn_pose())
 	_traffic.configure(_track, _car)
-	_traffic.violation.connect(_on_violation)
+	_traffic.violation.connect(func(message: String): _on_violation(GameText.text(message)))
 	_traffic.overtake.connect(_on_overtake)
 	_using_pad = not Input.get_connected_joypads().is_empty()
 	_update_climate(0.0)
@@ -132,16 +132,16 @@ func _physics_process(delta: float) -> void:
 	_car.rough_surface = departure > 0.55
 	if _car.rough_surface:
 		_car.speed_multiplier *= 0.48
-		_road_hint = "驶离路面 · 车况下降"
+		_road_hint = GameText.text("驶离路面 · 车况下降")
 		if departure > 2.1 or absf(_car.speed) > 8.0:
 			health = maxf(0.0, health - delta * (9.0 if departure > 5.0 else 4.0))
 			if health <= 0.0:
-				_finish("车辆驶离公路后严重损坏")
+				_finish(GameText.text("车辆驶离公路后严重损坏"))
 	if fuel <= 0.0 and absf(_car.speed) < 0.5:
-		_finish("燃油耗尽，车辆停在路边")
+		_finish(GameText.text("燃油耗尽，车辆停在路边"))
 	if location.x < -155.0 or absf(location.y) > 135.0 or _car.position.y < -3.0:
 		health = 0.0
-		_finish("车辆冲出了公路范围")
+		_finish(GameText.text("车辆冲出了公路范围"))
 
 
 func _process(delta: float) -> void:
@@ -226,7 +226,7 @@ func _update_progress(location: Vector2) -> void:
 	var biome := _track.biome(location.x)
 	if biome != _current_biome:
 		_current_biome = biome
-		_notify("驶入%s" % Courses.DATA[biome].name, Ui.GREEN)
+		_notify(GameText.text("驶入%s") % GameText.text(Courses.DATA[biome].name), Ui.GREEN)
 		Audio.play_from(self, &"region")
 
 
@@ -263,13 +263,13 @@ func _check_speed_limit(location: Vector2, delta: float) -> void:
 		_speed_check_time -= delta
 		if _speed_check_time <= 0.00001:
 			var difference := roundi(absf(speed_mph - limit))
-			var label := "超速" if state == SpeedState.FAST else "低于限速"
+			var label := GameText.text("超速") if state == SpeedState.FAST else GameText.text("低于限速")
 			_on_violation("%s %d mph" % [label, difference])
 			_speed_check_time = SPEED_REPEAT_SECONDS
 	if _road_hint.is_empty():
 		var ahead := _track.speed_limit(location.x + 62.0)
 		if ahead < limit:
-			_road_hint = "前方限速 %d mph" % ahead
+			_road_hint = GameText.text("前方限速 %d mph") % ahead
 
 
 func _recovery_grace(minimum_mph: float, base_seconds: float) -> float:
@@ -284,7 +284,7 @@ func _recovery_grace(minimum_mph: float, base_seconds: float) -> float:
 
 func _on_drift_finished(seconds: float, gained: float) -> void:
 	if _notice_time <= 0.0:
-		_notify("漂移 %.1f 秒  ·  氮气 +%d%%" % [seconds, roundi(gained * 100.0)], Ui.GREEN)
+		_notify(GameText.text("漂移 %.1f 秒  ·  氮气 +%d%%") % [seconds, roundi(gained * 100.0)], Ui.GREEN)
 
 
 func _update_streak(gained: float) -> void:
@@ -296,13 +296,13 @@ func _update_streak(gained: float) -> void:
 	var after := streak_multiplier()
 	if after > before:
 		best_multiplier = maxf(best_multiplier, after)
-		_notify("守规连击  ×%.2f" % after, Ui.GREEN)
+		_notify(GameText.text("守规连击  ×%.2f") % after, Ui.GREEN)
 		Audio.play_from(self, &"overtake", 0.0, 1.25)
 
 
 func _break_streak() -> void:
 	if streak_multiplier() > 1.0:
-		_notice += "  ·  连击中断"
+		_notice += GameText.text("  ·  连击中断")
 	_clean_distance = 0.0
 
 
@@ -315,21 +315,21 @@ func _update_fuel(location: Vector2, delta: float) -> void:
 	if refueling:
 		fuel = minf(1.0, fuel + REFUEL_PER_SECOND * delta)
 		if fuel >= 1.0:
-			_notify("油箱已加满", Ui.GREEN)
+			_notify(GameText.text("油箱已加满"), Ui.GREEN)
 			Audio.play_from(self, &"split")
 	_refueling = refueling
 	if not _road_hint.is_empty():
 		return
 	if _refueling:
-		_road_hint = "加油中  %d%%" % floori(fuel * 100.0)
+		_road_hint = GameText.text("加油中  %d%%") % floori(fuel * 100.0)
 	elif _track.in_station(location) and fuel < 0.98:
-		_road_hint = "减速到 %d mph 以下加油" % roundi(REFUEL_SPEED_MPH)
+		_road_hint = GameText.text("减速到 %d mph 以下加油") % roundi(REFUEL_SPEED_MPH)
 	elif fuel < 0.55:
 		var ahead := _track.next_station(location.x)
 		if ahead < 320.0:
-			_road_hint = "前方 %d m 加油站 · 驶入右侧车道" % roundi(ahead)
+			_road_hint = GameText.text("前方 %d m 加油站 · 驶入右侧车道") % roundi(ahead)
 		elif fuel < 0.18:
-			_road_hint = "燃油不足"
+			_road_hint = GameText.text("燃油不足")
 
 
 func _on_impact(closing_speed: float) -> void:
@@ -339,22 +339,22 @@ func _on_impact(closing_speed: float) -> void:
 	collisions += 1
 	var damage := clampf(ceilf(100.0 * pow((closing_speed - HIT_THRESHOLD) / 31.5, 1.55)), 3.0, 100.0)
 	health = maxf(0.0, health - damage)
-	_notify("碰撞 · 车况 −%d%%" % roundi(damage), Color("ff9d8a"))
+	_notify(GameText.text("碰撞 · 车况 −%d%%") % roundi(damage), Color("ff9d8a"))
 	_break_streak()
 	if health <= 0.0:
-		_finish("高速碰撞，车辆报废" if damage >= 100.0 else "车辆累积损坏后报废")
+		_finish(GameText.text("高速碰撞，车辆报废") if damage >= 100.0 else GameText.text("车辆累积损坏后报废"))
 
 
 func _on_violation(message: String) -> void:
 	violations += 1
-	_notify("%s  −60 分" % message, Color("ffae96"))
+	_notify(GameText.text("%s  −60 分") % message, Color("ffae96"))
 	_break_streak()
 	Audio.play_from(self, &"violation")
 
 
 func _on_overtake() -> void:
 	overtakes += 1
-	_notify("安全超车  +35 分", Ui.GREEN)
+	_notify(GameText.text("安全超车  +35 分"), Ui.GREEN)
 	Audio.play_from(self, &"overtake")
 
 
@@ -374,13 +374,13 @@ func _finish(reason: String) -> void:
 	_car.set_physics_process(false)
 	_car.stop_audio()
 	var points := score()
-	var rating := "初试公路"
+	var rating := GameText.text("初试公路")
 	if points >= 3400 and violations <= 2:
-		rating = "长途行家"
+		rating = GameText.text("长途行家")
 	elif points >= 1900:
-		rating = "公路熟手"
+		rating = GameText.text("公路熟手")
 	elif points >= 700:
-		rating = "稳步前行"
+		rating = GameText.text("稳步前行")
 	_refresh_hud()
 	ended.emit({
 		"reason": reason, "score": points, "rating": rating, "distance": distance,
@@ -476,21 +476,21 @@ func _build_hud() -> void:
 
 
 func _refresh_hud() -> void:
-	_biome_label.text = Courses.DATA[_current_biome].name
-	_distance_label.text = "里程 %.2f mi" % Units.miles(distance)
-	_score_label.text = "得分 %d     安全超车 %d" % [score(), overtakes]
+	_biome_label.text = GameText.text(Courses.DATA[_current_biome].name)
+	_distance_label.text = GameText.text("里程 %.2f mi") % Units.miles(distance)
+	_score_label.text = GameText.text("得分 %d     安全超车 %d") % [score(), overtakes]
 	var multiplier := streak_multiplier()
 	if multiplier >= 1.0 + STREAK_LEVELS * 0.25:
-		_streak_label.text = "守规连击 ×%.2f  ·  已满级" % multiplier
+		_streak_label.text = GameText.text("守规连击 ×%.2f  ·  已满级") % multiplier
 	else:
 		var to_next := STREAK_STEP - fmod(_clean_distance, STREAK_STEP)
-		_streak_label.text = "守规连击 ×%.2f  ·  再 %d m 升级" % [multiplier, ceili(to_next)]
+		_streak_label.text = GameText.text("守规连击 ×%.2f  ·  再 %d m 升级") % [multiplier, ceili(to_next)]
 	_streak_label.add_theme_color_override("font_color", Ui.GREEN if multiplier > 1.0 else Ui.MUTED)
 	_dashboard.fuel = fuel
-	_health_label.text = "车况 %d%%" % ceili(health)
+	_health_label.text = GameText.text("车况 %d%%") % ceili(health)
 	_health_bar.value = health
 	_condition_display.bg_color = Ui.GREEN.lerp(Color("ff705e"), 1.0 - health * 0.01)
-	_conditions.text = "%s · %s · %s" % [Clock.NAMES[_season], WeatherModes.NAMES[_weather.stage], _lighting.phase_name]
+	_conditions.text = "%s · %s · %s" % [GameText.text(Clock.NAMES[_season]), GameText.text(WeatherModes.NAMES[_weather.stage]), _lighting.phase_name]
 	_dashboard.speed_limit = _speed_limit
 	_dashboard.speed_warning = _speed_state != SpeedState.LEGAL
 	var message := _notice if _notice_time > 0.0 else _road_hint
@@ -511,9 +511,9 @@ func _update_hint_visibility(delta: float) -> void:
 func _update_controls() -> void:
 	_hint_seconds = 0.0
 	if _using_pad:
-		_controls.text = "RT 油门    LT 刹车 / 倒车    LB 刹车\n左摇杆 转向    A 手刹    B 氮气\nX 车灯    视图键 视角    菜单键 暂停"
+		_controls.text = GameText.text("RT 油门    LT 刹车 / 倒车    LB 刹车\n左摇杆 转向    A 手刹    B 氮气\nX 车灯    视图键 视角    菜单键 暂停")
 	else:
-		_controls.text = "W / ↑ 油门    S / ↓ 刹车 / 倒车    空格 刹车\nA D / ← → 转向    Q 手刹    Shift 氮气\nH 车灯    C 视角    Esc 暂停"
+		_controls.text = GameText.text("W / ↑ 油门    S / ↓ 刹车 / 倒车    空格 刹车\nA D / ← → 转向    Q 手刹    Shift 氮气\nH 车灯    C 视角    Esc 暂停")
 
 
 func _panel(parent: Control) -> PanelContainer:

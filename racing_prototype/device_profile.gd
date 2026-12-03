@@ -44,4 +44,4 @@ static func apply(preset: int, viewport: Viewport) -> void:
 
 static func label(preset: int) -> String:
 	var data: Dictionary = PRESETS[preset]
-	return "%s %d FPS" % [data.name, data.fps]
+	return "%s %d FPS" % [GameText.text(data.name), data.fps]

@@ -72,7 +72,7 @@ func check_position(traffic: Node3D, track: Node3D, car: CharacterBody3D) -> Str
 	var location: Vector2 = traffic.player_location()
 	var margin := 0.7 if id == OVERTAKE else 0.2
 	if location.y < margin or location.y > track.half_road - margin:
-		return "驶出右侧车道区域"
+		return GameText.text("驶出右侧车道区域")
 	if id != OVERTAKE:
 		return ""
 	var length: float = track.road_length()

@@ -56,7 +56,7 @@ static func menu_button(parent: Control, caption: String, action: Callable, heig
 	button.add_theme_font_size_override("font_size", 18)
 	button.focus_entered.connect(func(): Audio.play_from(button, &"menu_move"))
 	button.pressed.connect(func():
-		var cue := &"menu_back" if caption == "返回" or caption.begins_with("返回主菜单") else &"menu_accept"
+		var cue := &"menu_back" if caption == GameText.text("返回") or caption == GameText.text("返回主菜单") else &"menu_accept"
 		Audio.play_from(button, cue)
 		action.call()
 	)

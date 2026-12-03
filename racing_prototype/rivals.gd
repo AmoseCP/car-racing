@@ -55,7 +55,7 @@ func configure(track: Node3D, traffic: Node3D, car: CharacterBody3D) -> void:
 		var rival := Rival.new()
 		rival.name = "Rival%d" % (index + 1)
 		var vehicle: StringName = Vehicles.ORDER[(first + index + 1) % Vehicles.ORDER.size()]
-		rival.configure(vehicle, entry.livery, entry.name, entry.color, entry.pace)
+		rival.configure(vehicle, entry.livery, GameText.text(entry.name), entry.color, entry.pace)
 		add_child(rival)
 		racers.append(rival)
 	traffic.rivals.assign(racers)

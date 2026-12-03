@@ -246,7 +246,7 @@ func _fuel_station(chunk: Node3D, start: float, index: int) -> void:
 		_box(chunk, Vector3(0.8, 1.6, 0.55), Vector3(pump_x, 0.8, -z), trim)
 		_box(chunk, Vector3(0.82, 0.4, 0.57), Vector3(pump_x, 1.75, -z), canopy)
 	var banner := Label3D.new()
-	banner.text = "加油站  FUEL"
+	banner.text = GameText.text("加油站  FUEL")
 	banner.font = preload("res://racing_prototype/fonts/CarRacingUI.ttf")
 	banner.font_size = 96
 	banner.pixel_size = 0.012

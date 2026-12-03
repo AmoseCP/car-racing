@@ -20,6 +20,8 @@ CarRacing 是使用 Godot 4 制作的 3D 驾驶游戏原型。可驾驶 GT 赛�
 
 桌面版可从 [GitHub Releases](https://github.com/AmoseCP/car-racing/releases/latest) 下载，无需安装 Godot。
 
+游戏默认使用简体中文。打开主菜单的 **语言 / Language** 可以切换到 English，游戏会记住选择。
+
 - **Windows 电脑 / 掌机**：[单文件 EXE](https://github.com/AmoseCP/car-racing/releases/latest/download/CarRacing-Windows-x64.exe)，下载后直接运行；[完整 ZIP](https://github.com/AmoseCP/car-racing/releases/latest/download/CarRacing-Windows-x64.zip) 包含程序、操作说明和第三方许可。
 - **Mac（M 系列芯片）**：[Apple Silicon ZIP](https://github.com/AmoseCP/car-racing/releases/latest/download/CarRacing-macOS-AppleSilicon.zip)，解压后打开 `CarRacing-macOS-AppleSilicon/CarRacing.app`。
 - **Mac（Intel 芯片）**：[Intel ZIP](https://github.com/AmoseCP/car-racing/releases/latest/download/CarRacing-macOS-Intel.zip)，解压后打开 `CarRacing-macOS-Intel/CarRacing.app`。不确定时，可在「苹果菜单 → 关于本机」查看芯片型号。

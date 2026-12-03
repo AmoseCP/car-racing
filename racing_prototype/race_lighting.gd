@@ -5,7 +5,7 @@ const WorldClock := preload("res://racing_prototype/world_clock.gd")
 const NIGHT_PANORAMA := preload("res://racing_prototype/art/skies/qwantani_night_puresky.hdr")
 const SKY_SWITCH := 0.74
 
-var phase_name := "白天"
+var phase_name := GameText.text("白天")
 var darkness := -1.0
 
 var _mode: StringName = Modes.CYCLE

@@ -288,10 +288,10 @@ func _approach_hint(player: Vector2) -> String:
 		if ahead < 3.0 or ahead > 45.0:
 			continue
 		if site.kind == Road.Kind.STOP:
-			return "前方 STOP · 停稳后通行"
+			return GameText.text("前方 STOP · 停稳后通行")
 		if site.phase == Road.Phase.RED:
-			return "前方红灯 · 减速停车"
+			return GameText.text("前方红灯 · 减速停车")
 		if site.phase == Road.Phase.AMBER:
-			return "前方黄灯"
-		return "前方绿灯"
+			return GameText.text("前方黄灯")
+		return GameText.text("前方绿灯")
 	return ""

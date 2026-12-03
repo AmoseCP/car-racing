@@ -28,9 +28,9 @@ static func darkness_at(phase: float) -> float:
 
 static func phase_name(phase: float) -> String:
 	if phase >= DAY_START or phase < DUSK_START:
-		return "白天"
+		return GameText.text("白天")
 	if phase < NIGHT_START:
-		return "黄昏"
+		return GameText.text("黄昏")
 	if phase < DAWN_START:
-		return "夜晚"
-	return "黎明"
+		return GameText.text("夜晚")
+	return GameText.text("黎明")

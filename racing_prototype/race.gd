@@ -166,10 +166,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_update_hint_visibility(delta)
 	if challenge == null:
-		_time_label.text = "用时 %s    纪录 %s" % [Courses.time_text(_elapsed), Courses.time_text(_best)]
+		_time_label.text = GameText.text("用时 %s    纪录 %s") % [Courses.time_text(_elapsed), Courses.time_text(_best)]
 	else:
 		var remaining := maxf(0.0, challenge.profile.limit - _elapsed)
-		_time_label.text = "用时 %s    剩余 %s" % [Courses.time_text(_elapsed), Courses.time_text(remaining)]
+		_time_label.text = GameText.text("用时 %s    剩余 %s") % [Courses.time_text(_elapsed), Courses.time_text(remaining)]
 	_update_weather_label()
 	_update_lighting_label()
 	_update_road_hud()
@@ -254,7 +254,7 @@ func set_ghost(data: Dictionary) -> void:
 		add_child(_ghost)
 		_fade_ghost(_ghost)
 		var tag := Label3D.new()
-		tag.text = "最佳纪录"
+		tag.text = GameText.text("最佳纪录")
 		tag.font = Ui.UI_FONT
 		tag.font_size = 40
 		tag.pixel_size = 0.01
@@ -298,22 +298,23 @@ func elapsed_seconds() -> float:
 func _apply_violation(message: String, points: int) -> void:
 	if _done:
 		return
+	var caption := GameText.text(message)
 	var deduction := mini(road_score, points)
 	road_score -= deduction
 	violation_count += 1
-	_violation_text = "%s  −%d 分" % [message, deduction] if deduction > 0 else message
+	_violation_text = GameText.text("%s  −%d 分") % [caption, deduction] if deduction > 0 else caption
 	_violation_notice = 3.2
 	_notice_color = VIOLATION_COLOR
 	if not message.begins_with("碰撞"):
 		Audio.play_from(self, &"violation")
 	if challenge != null:
-		_finish_challenge(message)
+		_finish_challenge(caption)
 
 
 func _on_drift_finished(seconds: float, gained: float) -> void:
 	if _done or _violation_notice > 0.0 and _notice_color == VIOLATION_COLOR:
 		return
-	_violation_text = "漂移 %.1f 秒  ·  氮气 +%d%%" % [seconds, roundi(gained * 100.0)]
+	_violation_text = GameText.text("漂移 %.1f 秒  ·  氮气 +%d%%") % [seconds, roundi(gained * 100.0)]
 	_violation_notice = 1.8
 	_notice_color = Ui.GREEN
 
@@ -359,7 +360,7 @@ func _update_race_position() -> void:
 		_countdown_label.add_theme_color_override("font_color", Ui.GREEN)
 	if _rivals != null:
 		var rank := _finish_position if _finish_position > 0 else _rivals.rank_for(_player_covered)
-		_rank_label.text = "名次 %d / %d" % [rank, racer_count()]
+		_rank_label.text = GameText.text("名次 %d / %d") % [rank, racer_count()]
 
 
 func _record_ghost_frame() -> void:
@@ -431,7 +432,7 @@ func _finish_crossed() -> void:
 		_car.stop_audio()
 		var result := _elapsed + penalty_seconds()
 		_best = minf(_best, result)
-		_lap_label.text = "比赛完成 · %s" % Courses.time_text(result)
+		_lap_label.text = GameText.text("比赛完成 · %s") % Courses.time_text(result)
 		finished.emit(result)
 		return
 	_lap += 1
@@ -446,16 +447,16 @@ func _update_challenge(here: Vector3) -> void:
 		_finish_challenge(verdict)
 		return
 	if _car.is_on_wall():
-		_finish_challenge("碰到护栏或障碍物")
+		_finish_challenge(GameText.text("碰到护栏或障碍物"))
 		return
 	if _elapsed >= challenge.profile.limit:
-		_finish_challenge("超出挑战时限")
+		_finish_challenge(GameText.text("超出挑战时限"))
 		return
 	if _crossed(_checkpoints[_next_gate], here, _track.half_road):
 		_record_split()
 		if _next_gate == _checkpoints.size() - 1:
 			var missing_passes := challenge_id == DrivingChallenge.OVERTAKE and challenge.passed_count < 2
-			_finish_challenge("抵达终点时尚未完成两次超车" if missing_passes else "")
+			_finish_challenge(GameText.text("抵达终点时尚未完成两次超车") if missing_passes else "")
 			return
 		_next_gate += 1
 	_update_progress_label()
@@ -469,13 +470,13 @@ func _finish_challenge(reason: String) -> void:
 
 func _update_progress_label() -> void:
 	if challenge_id == DrivingChallenge.OVERTAKE:
-		_lap_label.text = "已超车 %d / 2" % challenge.passed_count
+		_lap_label.text = GameText.text("已超车 %d / 2") % challenge.passed_count
 	elif challenge != null:
-		_lap_label.text = "检查点 %d / %d" % [_next_gate, _checkpoints.size()]
+		_lap_label.text = GameText.text("检查点 %d / %d") % [_next_gate, _checkpoints.size()]
 	elif _lap == 0:
-		_lap_label.text = "等待发车" if _rivals != null else "驶过起点开始计时"
+		_lap_label.text = GameText.text("等待发车") if _rivals != null else GameText.text("驶过起点开始计时")
 	else:
-		_lap_label.text = "第 %d / %d 圈" % [_lap, Courses.LAP_COUNT]
+		_lap_label.text = GameText.text("第 %d / %d 圈") % [_lap, Courses.LAP_COUNT]
 
 
 func _record_split() -> void:
@@ -484,11 +485,11 @@ func _record_split() -> void:
 	var index := _splits.size()
 	_splits.append(time)
 	Audio.play_from(self, &"split")
-	var message := "第 %d 段  %s" % [index + 1, Courses.time_text(time)]
+	var message := GameText.text("第 %d 段  %s") % [index + 1, Courses.time_text(time)]
 	var color := Ui.MUTED
 	if index < _reference_splits.size():
 		var difference := time - _reference_splits[index]
-		message += "  %+.2f 秒" % difference
+		message += GameText.text("  %+.2f 秒") % difference
 		color = Ui.GREEN if difference <= 0.0 else VIOLATION_COLOR
 	_split_label.text = message
 	_split_label.add_theme_color_override("font_color", color)
@@ -551,9 +552,9 @@ func _build_hud() -> void:
 	timing.position = Vector2(24, 24)
 	var timing_rows := timing.get_child(0)
 	var accent: Color = _track.course.accent
-	var title: String = _track.course.name if challenge == null else challenge.profile.title
+	var title := GameText.text(_track.course.name if challenge == null else challenge.profile.title)
 	Ui.label(timing_rows, title, 28, accent)
-	Ui.label(timing_rows, Vehicles.DATA[_car.vehicle_id].name, 16, Ui.MUTED)
+	Ui.label(timing_rows, GameText.text(Vehicles.DATA[_car.vehicle_id].name), 16, Ui.MUTED)
 	_weather_label = Ui.label(timing_rows, "", 16, Ui.GREEN)
 	_update_weather_label()
 	_lighting_label = Ui.label(timing_rows, "", 16, Ui.MUTED)
@@ -563,7 +564,7 @@ func _build_hud() -> void:
 	_rank_label.visible = _rivals != null
 	_lap_label = Ui.label(timing_rows, "", 20)
 	_update_progress_label()
-	_time_label = Ui.label(timing_rows, "用时 00:00.00    纪录 --:--.--", 17, Ui.MUTED)
+	_time_label = Ui.label(timing_rows, GameText.text("用时 00:00.00    纪录 --:--.--"), 17, Ui.MUTED)
 	_split_label = Ui.label(timing_rows, "", 17, Ui.MUTED)
 	_split_label.hide()
 
@@ -614,17 +615,17 @@ func _build_hud() -> void:
 
 
 func _update_weather_label() -> void:
-	_weather_label.text = "%s  ·  %s  ·  极速 %d mph" % [
-		WorldClock.NAMES[_season], WeatherModes.NAMES[_weather.stage], Units.mph(_car.current_top_speed())]
+	_weather_label.text = GameText.text("%s  ·  %s  ·  极速 %d mph") % [
+		GameText.text(WorldClock.NAMES[_season]), GameText.text(WeatherModes.NAMES[_weather.stage]), Units.mph(_car.current_top_speed())]
 
 
 func _update_lighting_label() -> void:
-	var light := "车灯开" if _car.headlights_on else "车灯关"
+	var light := GameText.text("车灯开") if _car.headlights_on else GameText.text("车灯关")
 	_lighting_label.text = "%s  ·  %s" % [_lighting.phase_name, light]
 
 
 func _update_road_hud() -> void:
-	_score_label.text = "驾驶分 %d / %d" % [road_score, MAX_ROAD_SCORE]
+	_score_label.text = GameText.text("驾驶分 %d / %d") % [road_score, MAX_ROAD_SCORE]
 	var alert := _violation_notice > 0.0
 	_road_label.text = _violation_text if alert else _road_hint
 	_road_label.add_theme_color_override("font_color", _notice_color if alert else Ui.TEXT)
@@ -642,9 +643,9 @@ func _update_hint_visibility(delta: float) -> void:
 func _update_control_hint() -> void:
 	_hint_seconds = 0.0
 	if _using_pad:
-		_controls.text = "RT 油门    LT 刹车 / 倒车    LB 刹车\n左摇杆 转向    A 手刹    B 氮气\nX 车灯    视图键 视角    Y 重试    菜单键 暂停"
+		_controls.text = GameText.text("RT 油门    LT 刹车 / 倒车    LB 刹车\n左摇杆 转向    A 手刹    B 氮气\nX 车灯    视图键 视角    Y 重试    菜单键 暂停")
 	else:
-		_controls.text = "W / ↑ 油门    S / ↓ 刹车 / 倒车    空格 刹车\nA D / ← → 转向    Q 手刹    Shift 氮气\nH 车灯    C 视角    R 重试    Esc 暂停"
+		_controls.text = GameText.text("W / ↑ 油门    S / ↓ 刹车 / 倒车    空格 刹车\nA D / ← → 转向    Q 手刹    Shift 氮气\nH 车灯    C 视角    R 重试    Esc 暂停")
 
 
 func _hud_panel(parent: Control) -> PanelContainer:

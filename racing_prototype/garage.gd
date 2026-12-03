@@ -1,6 +1,6 @@
 extends Node
 
-enum Mode { SELECT, DRIVE, PAUSE, RESULTS, MOTION, VEHICLE, WEATHER, LIGHTING, CHALLENGES, CHALLENGE_RESULTS, HOME, JOURNEY_RESULTS, PAINT }
+enum Mode { SELECT, DRIVE, PAUSE, RESULTS, MOTION, VEHICLE, WEATHER, LIGHTING, CHALLENGES, CHALLENGE_RESULTS, HOME, JOURNEY_RESULTS, PAINT, LANGUAGE }
 
 const Courses := preload("res://racing_prototype/courses.gd")
 const Ui := preload("res://racing_prototype/ui_skin.gd")
@@ -77,6 +77,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(_quit_game)
 	_settings.load(SAVE_PATH)
+	GameText.set_language(str(_settings.get_value("display", "language", GameText.DEFAULT_LOCALE)))
 	var stored_clock: Variant = _settings.get_value("environment", "drive_seconds", 0.0)
 	if (stored_clock is float or stored_clock is int) and is_finite(float(stored_clock)):
 		_world_clock.seconds = maxf(0.0, float(stored_clock))
@@ -135,9 +136,9 @@ func _notification(what: int) -> void:
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if connected:
-		_show_toast("手柄已连接：%s" % Gamepad.describe(device))
+		_show_toast(GameText.text("手柄已连接：%s") % Gamepad.describe(device))
 	else:
-		_show_toast("手柄已断开")
+		_show_toast(GameText.text("手柄已断开"))
 		if _mode == Mode.DRIVE:
 			_show_pause()
 
@@ -211,7 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_fullscreen_window()
 		else:
 			return
-	elif _mode in [Mode.SELECT, Mode.CHALLENGES, Mode.CHALLENGE_RESULTS, Mode.JOURNEY_RESULTS] and (
+	elif _mode in [Mode.SELECT, Mode.CHALLENGES, Mode.CHALLENGE_RESULTS, Mode.JOURNEY_RESULTS, Mode.LANGUAGE] and (
 			event.is_action_pressed(&"race_pause") or event.is_action_pressed(&"race_back")):
 		match _mode:
 			Mode.CHALLENGES: _return_from_settings(_challenge_return)
@@ -273,25 +274,28 @@ func _show_home() -> void:
 	_build_overlay()
 	var menu := _panel(396)
 	menu.position = Vector2(26, 26)
-	var rows := _rows(menu, 6)
+	var rows := _rows(menu, 4)
 	Ui.label(rows, "CAR RACING", 37)
 	var daily := _daily_preset()
+	var daily_caption := GameText.text("每日挑战    %s · %s") % [
+		GameText.text(Courses.DATA[daily.course].name), GameText.text(Vehicles.DATA[daily.vehicle].name)]
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "开始远行", _start_journey, 48),
-		Ui.menu_button(rows, "每日挑战    %s · %s" % [Courses.DATA[daily.course].name, Vehicles.DATA[daily.vehicle].name], _start_daily, 38),
-		Ui.menu_button(rows, "赛车选择    %s" % Vehicles.DATA[_vehicle].name, _show_vehicle_selector, 38),
-		Ui.menu_button(rows, "车漆涂装    %s" % Vehicles.LIVERIES[_livery].name, _show_paint_selector, 38),
-		Ui.menu_button(rows, "天气    %s" % WeatherModes.NAMES[_weather_mode], _show_weather_selector, 38),
-		Ui.menu_button(rows, "昼夜    %s" % LightingModes.NAMES[_lighting_mode], _show_lighting_selector, 38),
-		Ui.menu_button(rows, "手柄与体感", _show_motion_settings, 38),
-		Ui.menu_button(rows, "驾驶挑战", _show_challenges, 38),
-		Ui.menu_button(rows, "赛道练习", _show_selector, 38),
+		Ui.menu_button(rows, GameText.text("开始远行"), _start_journey, 48),
+		Ui.menu_button(rows, daily_caption, _start_daily, 36),
+		Ui.menu_button(rows, GameText.text("赛车选择    %s") % GameText.text(Vehicles.DATA[_vehicle].name), _show_vehicle_selector, 36),
+		Ui.menu_button(rows, GameText.text("车漆涂装    %s") % GameText.text(Vehicles.LIVERIES[_livery].name), _show_paint_selector, 36),
+		Ui.menu_button(rows, GameText.text("天气    %s") % GameText.text(WeatherModes.NAMES[_weather_mode]), _show_weather_selector, 36),
+		Ui.menu_button(rows, GameText.text("昼夜    %s") % GameText.text(LightingModes.NAMES[_lighting_mode]), _show_lighting_selector, 36),
+		Ui.menu_button(rows, GameText.text("手柄与体感"), _show_motion_settings, 36),
+		Ui.menu_button(rows, GameText.text("驾驶挑战"), _show_challenges, 36),
+		Ui.menu_button(rows, GameText.text("赛道练习"), _show_selector, 36),
 	]
 	if _has_desktop_window():
-		buttons.append(Ui.menu_button(rows, FULLSCREEN_LABEL, _toggle_fullscreen, 38))
+		buttons.append(Ui.menu_button(rows, GameText.text(FULLSCREEN_LABEL), _toggle_fullscreen, 36))
 	elif DisplayServer.get_name() == "embedded":
-		buttons.append(Ui.menu_button(rows, "在独立窗口全屏", _open_fullscreen_window, 38))
-	buttons.append(Ui.menu_button(rows, "退出游戏", _quit_game, 38))
+		buttons.append(Ui.menu_button(rows, GameText.text("在独立窗口全屏"), _open_fullscreen_window, 36))
+	buttons.append(Ui.menu_button(rows, GameText.text("语言 / Language"), _show_language_settings, 36))
+	buttons.append(Ui.menu_button(rows, GameText.text("退出游戏"), _quit_game, 36))
 	Ui.link_vertical_buttons(buttons)
 	_power_label = Ui.label(rows, "", 17, Ui.MUTED)
 	_update_power_label()
@@ -304,20 +308,48 @@ func _show_home() -> void:
 	overview.offset_bottom = -26
 	overview.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var detail := _rows(overview, 7)
-	Ui.label(detail, "公路远行", 31, Ui.GREEN)
-	var note := Ui.label(detail, "一路向前，穿过不同地貌。车况降到零或燃油耗尽时结算。连续守规驾驶提升得分倍数，油量不足时驶入加油站慢行加油。", 18)
+	Ui.label(detail, GameText.text("公路远行"), 31, Ui.GREEN)
+	var note := Ui.label(detail, GameText.text("一路向前，穿过不同地貌。车况降到零或燃油耗尽时结算。连续守规驾驶提升得分倍数，油量不足时驶入加油站慢行加油。"), 18)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var speed_note := Ui.label(detail, "超限速 %d mph 或低于限速 %d mph 会扣分。" % [Journey.OVER_LIMIT, Journey.UNDER_LIMIT], 16, Ui.MUTED)
+	var speed_note := Ui.label(detail, GameText.text("超限速 %d mph 或低于限速 %d mph 会扣分。") % [Journey.OVER_LIMIT, Journey.UNDER_LIMIT], 16, Ui.MUTED)
 	speed_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Ui.label(detail, "最高分  %d" % _journey_record(), 22)
+	Ui.label(detail, GameText.text("最高分  %d") % _journey_record(), 22)
 	var today := _daily_record()
-	var daily_line := "每日挑战  %s · %s · %s" % [WeatherModes.NAMES[daily.weather], LightingModes.NAMES[daily.lighting],
-		"今日最佳 %s" % Courses.time_text(today) if is_finite(today) else "今日未完成"]
+	var daily_line := GameText.text("每日挑战  %s · %s · %s") % [GameText.text(WeatherModes.NAMES[daily.weather]), GameText.text(LightingModes.NAMES[daily.lighting]),
+		GameText.text("今日最佳 %s") % Courses.time_text(today) if is_finite(today) else GameText.text("今日未完成")]
 	Ui.label(detail, daily_line, 16, Ui.MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
-func _load_journey() -> void:
-	if _race is Journey and _loaded_vehicle == _vehicle and _loaded_weather == _weather_mode and _loaded_lighting == _lighting_mode:
+func _show_language_settings() -> void:
+	_mode = Mode.LANGUAGE
+	var rows := _center_menu(GameText.text("语言设置"))
+	var group := ButtonGroup.new()
+	var chinese := Ui.menu_button(rows, "简体中文", _select_language.bind(GameText.DEFAULT_LOCALE))
+	var english := Ui.menu_button(rows, "English", _select_language.bind(GameText.ENGLISH))
+	for button in [chinese, english]:
+		button.toggle_mode = true
+		button.button_group = group
+	var selected := english if GameText.locale == GameText.ENGLISH else chinese
+	selected.set_pressed_no_signal(true)
+	var back := Ui.menu_button(rows, GameText.text("返回"), _show_home)
+	Ui.link_vertical_buttons([chinese, english, back])
+	selected.grab_focus()
+
+
+func _select_language(locale: String) -> void:
+	if locale != GameText.locale:
+		GameText.set_language(locale)
+		_settings.set_value("display", "language", locale)
+		_save_settings()
+		# Rebuild the road preview so its signs and HUD use the selected language.
+		_load_journey(true)
+		_race.set_hud_visible(false)
+		_toast.hide()
+	_show_language_settings()
+
+
+func _load_journey(reload := false) -> void:
+	if not reload and _race is Journey and _loaded_vehicle == _vehicle and _loaded_weather == _weather_mode and _loaded_lighting == _lighting_mode:
 		return
 	_replace_drive(JourneyScene, _vehicle, _weather_mode, _lighting_mode)
 	_race.name = "Journey"
@@ -341,12 +373,12 @@ func _show_selector() -> void:
 	menu.position = Vector2(26, 26)
 	var rows := _rows(menu, 4)
 	Ui.label(rows, "CAR RACING", 32)
-	Ui.label(rows, "选择赛道 · 两圈计时", 22, Ui.GREEN)
+	Ui.label(rows, GameText.text("选择赛道 · 两圈计时"), 22, Ui.GREEN)
 	var buttons: Array[Button] = []
 	var focus: Button
 	for id in Courses.ORDER:
 		var data: Dictionary = Courses.DATA[id]
-		var button := Ui.menu_button(rows, "%s    %s" % [data.name, data.banner], _start_course.bind(id), 35)
+		var button := Ui.menu_button(rows, "%s    %s" % [GameText.text(data.name), data.banner], _start_course.bind(id), 35)
 		button.focus_entered.connect(_preview_course.bind(id))
 		button.mouse_entered.connect(button.grab_focus)
 		buttons.append(button)
@@ -354,14 +386,14 @@ func _show_selector() -> void:
 			focus = button
 	_rivals_button = Ui.menu_button(rows, _rivals_caption(), _toggle_rivals, 35)
 	buttons.append(_rivals_button)
-	buttons.append(Ui.menu_button(rows, "驾驶挑战", _show_challenges, 35))
-	buttons.append(Ui.menu_button(rows, "赛车选择    %s" % Vehicles.DATA[_vehicle].name, _show_vehicle_selector, 35))
+	buttons.append(Ui.menu_button(rows, GameText.text("驾驶挑战"), _show_challenges, 35))
+	buttons.append(Ui.menu_button(rows, GameText.text("赛车选择    %s") % GameText.text(Vehicles.DATA[_vehicle].name), _show_vehicle_selector, 35))
 	if _has_desktop_window():
-		buttons.append(Ui.menu_button(rows, FULLSCREEN_LABEL, _toggle_fullscreen, 35))
-	buttons.append(Ui.menu_button(rows, "手柄与体感", _show_motion_settings, 35))
-	buttons.append(Ui.menu_button(rows, "返回主菜单", _show_home, 35))
+		buttons.append(Ui.menu_button(rows, GameText.text(FULLSCREEN_LABEL), _toggle_fullscreen, 35))
+	buttons.append(Ui.menu_button(rows, GameText.text("手柄与体感"), _show_motion_settings, 35))
+	buttons.append(Ui.menu_button(rows, GameText.text("返回主菜单"), _show_home, 35))
 	Ui.link_vertical_buttons(buttons)
-	Ui.label(rows, "方向键 / 左摇杆  选择    A / Enter  确认", 17, Ui.MUTED)
+	Ui.label(rows, GameText.text("方向键 / 左摇杆  选择    A / Enter  确认"), 17, Ui.MUTED)
 	_power_label = Ui.label(rows, "", 17, Ui.MUTED)
 	_update_power_label()
 	_show_embedded_hint(rows)
@@ -375,7 +407,7 @@ func _show_selector() -> void:
 	detail.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var detail_rows := _rows(detail, 7)
 	_course_title = Ui.label(detail_rows, "", 30)
-	Ui.label(detail_rows, "靠右行驶，跑完两圈。违规扣分会增加结算用时。", 16, Ui.MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Ui.label(detail_rows, GameText.text("靠右行驶，跑完两圈。违规扣分会增加结算用时。"), 16, Ui.MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_course_notes = Ui.label(detail_rows, "", 19, Ui.TEXT)
 	_course_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_course_target = Ui.label(detail_rows, "", 18, Ui.GREEN)
@@ -383,8 +415,8 @@ func _show_selector() -> void:
 	var environment_buttons := HBoxContainer.new()
 	environment_buttons.add_theme_constant_override("separation", 8)
 	detail_rows.add_child(environment_buttons)
-	_weather_button = Ui.menu_button(environment_buttons, "天气  %s" % WeatherModes.NAMES[_weather_mode], _show_weather_selector, 40)
-	_lighting_button = Ui.menu_button(environment_buttons, LightingModes.NAMES[_lighting_mode], _show_lighting_selector, 40)
+	_weather_button = Ui.menu_button(environment_buttons, GameText.text("天气  %s") % GameText.text(WeatherModes.NAMES[_weather_mode]), _show_weather_selector, 40)
+	_lighting_button = Ui.menu_button(environment_buttons, GameText.text(LightingModes.NAMES[_lighting_mode]), _show_lighting_selector, 40)
 	_weather_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lighting_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for button in buttons:
@@ -403,14 +435,14 @@ func _preview_course(id: StringName) -> void:
 	if focused is Button and focused != _weather_button and focused != _lighting_button and is_instance_valid(_weather_button):
 		_weather_button.focus_neighbor_left = _weather_button.get_path_to(focused)
 	var data: Dictionary = Courses.DATA[id]
-	_course_title.text = data.tagline
+	_course_title.text = GameText.text(data.tagline)
 	_course_title.add_theme_color_override("font_color", data.accent)
-	_course_notes.text = data.description
+	_course_notes.text = GameText.text(data.description)
 	var target := _silver_target(id)
-	_course_target.text = "金牌 %s    银牌 %s" % [Courses.time_text(Courses.gold_target(target)), Courses.time_text(target)]
+	_course_target.text = GameText.text("金牌 %s    银牌 %s") % [Courses.time_text(Courses.gold_target(target)), Courses.time_text(target)]
 	var record := _record(id)
 	var medal := Courses.medal_for(record, target)
-	_course_record.text = "本车纪录 %s    %s" % [Courses.time_text(record), Courses.MEDAL_NAMES[medal]]
+	_course_record.text = GameText.text("本车纪录 %s    %s") % [Courses.time_text(record), GameText.text(Courses.MEDAL_NAMES[medal])]
 	_course_record.add_theme_color_override("font_color", Courses.MEDAL_COLORS[medal])
 	_refresh_preview.call_deferred()
 
@@ -487,18 +519,18 @@ func _show_challenges() -> void:
 	get_tree().paused = true
 	if is_instance_valid(_race):
 		_race.set_hud_visible(false)
-	var rows := _center_menu("驾驶挑战", 630)
-	Ui.label(rows, "固定车辆与路况。零违规完成才会登记挑战纪录。", 18, Ui.MUTED)
+	var rows := _center_menu(GameText.text("驾驶挑战"), 630)
+	Ui.label(rows, GameText.text("固定车辆与路况。零违规完成才会登记挑战纪录。"), 18, Ui.MUTED)
 	var buttons: Array[Button] = []
 	for id: StringName in DrivingChallenge.ORDER:
 		var data: Dictionary = DrivingChallenge.DATA[id]
 		var record: float = _challenge_record(id).get("time", INF)
-		var caption := "%s · %s    %d 秒    纪录 %s" % [
-			Courses.DATA[data.course].name, data.title, roundi(data.limit), Courses.time_text(record)]
+		var caption := GameText.text("%s · %s    %d 秒    纪录 %s") % [
+			GameText.text(Courses.DATA[data.course].name), GameText.text(data.title), roundi(data.limit), Courses.time_text(record)]
 		buttons.append(Ui.menu_button(rows, caption, _start_challenge.bind(id), 49))
-		var detail := Ui.label(rows, data.goal, 17, Ui.TEXT)
+		var detail := Ui.label(rows, GameText.text(data.goal), 17, Ui.TEXT)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	buttons.append(Ui.menu_button(rows, "返回", _return_from_settings.bind(_challenge_return), 44))
+	buttons.append(Ui.menu_button(rows, GameText.text("返回"), _return_from_settings.bind(_challenge_return), 44))
 	Ui.link_vertical_buttons(buttons)
 	var previous := DrivingChallenge.ORDER.find(_loaded_challenge)
 	buttons[maxi(0, previous)].grab_focus()
@@ -527,24 +559,24 @@ func _show_pause() -> void:
 	get_tree().paused = true
 	_save_world_progress()
 	var is_journey := _race is Journey
-	var rows := _center_menu("远行暂停" if is_journey else "比赛暂停")
+	var rows := _center_menu(GameText.text("远行暂停") if is_journey else GameText.text("比赛暂停"))
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "继续远行" if is_journey else "继续比赛", _resume),
-		Ui.menu_button(rows, "重新开始", _restart),
+		Ui.menu_button(rows, GameText.text("继续远行") if is_journey else GameText.text("继续比赛"), _resume),
+		Ui.menu_button(rows, GameText.text("重新开始"), _restart),
 	]
 	if _has_desktop_window():
-		buttons.append(Ui.menu_button(rows, FULLSCREEN_LABEL, _toggle_fullscreen))
-	buttons.append(Ui.menu_button(rows, "手柄与体感", _show_motion_settings))
+		buttons.append(Ui.menu_button(rows, GameText.text(FULLSCREEN_LABEL), _toggle_fullscreen))
+	buttons.append(Ui.menu_button(rows, GameText.text("手柄与体感"), _show_motion_settings))
 	if is_journey or _loaded_daily:
-		buttons.append(Ui.menu_button(rows, "返回主菜单", _show_home))
+		buttons.append(Ui.menu_button(rows, GameText.text("返回主菜单"), _show_home))
 	elif _loaded_challenge.is_empty():
-		buttons.append(Ui.menu_button(rows, "天气    %s" % WeatherModes.NAMES[_weather_mode], _show_weather_selector))
-		buttons.append(Ui.menu_button(rows, "昼夜    %s" % LightingModes.NAMES[_lighting_mode], _show_lighting_selector))
-		buttons.append(Ui.menu_button(rows, "更换赛车", _show_vehicle_selector))
-		buttons.append(Ui.menu_button(rows, "更换赛道", _show_selector))
+		buttons.append(Ui.menu_button(rows, GameText.text("天气    %s") % GameText.text(WeatherModes.NAMES[_weather_mode]), _show_weather_selector))
+		buttons.append(Ui.menu_button(rows, GameText.text("昼夜    %s") % GameText.text(LightingModes.NAMES[_lighting_mode]), _show_lighting_selector))
+		buttons.append(Ui.menu_button(rows, GameText.text("更换赛车"), _show_vehicle_selector))
+		buttons.append(Ui.menu_button(rows, GameText.text("更换赛道"), _show_selector))
 	else:
-		buttons.append(Ui.menu_button(rows, "挑战列表", _show_challenges))
-	Ui.label(rows, "B / 菜单键 / Esc  继续", 17, Ui.MUTED)
+		buttons.append(Ui.menu_button(rows, GameText.text("挑战列表"), _show_challenges))
+	Ui.label(rows, GameText.text("B / 菜单键 / Esc  继续"), 17, Ui.MUTED)
 	_power_label = Ui.label(rows, "", 17, Ui.MUTED)
 	_update_power_label()
 	_show_embedded_hint(rows)
@@ -555,19 +587,19 @@ func _show_pause() -> void:
 func _show_weather_selector() -> void:
 	_weather_return = _mode
 	_mode = Mode.WEATHER
-	var rows := _center_menu("天气设置", 482)
-	var description := Ui.label(rows, "动态天气随季节变化。雨天极速降低 15%，雪天降低 30%。", 18, Ui.MUTED)
+	var rows := _center_menu(GameText.text("天气设置"), 482)
+	var description := Ui.label(rows, GameText.text("动态天气随季节变化。雨天极速降低 15%，雪天降低 30%。"), 18, Ui.MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _weather_return == Mode.PAUSE:
-		Ui.label(rows, "更改天气后从起点重新开始。", 16, Ui.MUTED)
+		Ui.label(rows, GameText.text("更改天气后从起点重新开始。"), 16, Ui.MUTED)
 	var buttons: Array[Button] = []
 	var focus: Button
 	for id in WeatherModes.ORDER:
-		var button := Ui.menu_button(rows, WeatherModes.NAMES[id], _select_weather.bind(id))
+		var button := Ui.menu_button(rows, GameText.text(WeatherModes.NAMES[id]), _select_weather.bind(id))
 		buttons.append(button)
 		if id == _weather_mode:
 			focus = button
-	buttons.append(Ui.menu_button(rows, "返回", _close_weather_selector))
+	buttons.append(Ui.menu_button(rows, GameText.text("返回"), _close_weather_selector))
 	Ui.link_vertical_buttons(buttons)
 	focus.grab_focus()
 
@@ -589,19 +621,19 @@ func _close_weather_selector() -> void:
 func _show_lighting_selector() -> void:
 	_lighting_return = _mode
 	_mode = Mode.LIGHTING
-	var rows := _center_menu("昼夜设置", 472)
-	var description := Ui.label(rows, "昼夜每 2 分 30 秒切换，季节每 10 分钟轮换。天黑自动开灯，按 H 或手柄 X 手动切换。", 18, Ui.MUTED)
+	var rows := _center_menu(GameText.text("昼夜设置"), 472)
+	var description := Ui.label(rows, GameText.text("昼夜每 2 分 30 秒切换，季节每 10 分钟轮换。天黑自动开灯，按 H 或手柄 X 手动切换。"), 18, Ui.MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _lighting_return == Mode.PAUSE:
-		Ui.label(rows, "更改昼夜后从起点重新开始。", 16, Ui.MUTED)
+		Ui.label(rows, GameText.text("更改昼夜后从起点重新开始。"), 16, Ui.MUTED)
 	var buttons: Array[Button] = []
 	var focus: Button
 	for id in LightingModes.ORDER:
-		var button := Ui.menu_button(rows, LightingModes.NAMES[id], _select_lighting.bind(id))
+		var button := Ui.menu_button(rows, GameText.text(LightingModes.NAMES[id]), _select_lighting.bind(id))
 		buttons.append(button)
 		if id == _lighting_mode:
 			focus = button
-	buttons.append(Ui.menu_button(rows, "返回", _close_lighting_selector))
+	buttons.append(Ui.menu_button(rows, GameText.text("返回"), _close_lighting_selector))
 	Ui.link_vertical_buttons(buttons)
 	focus.grab_focus()
 
@@ -623,7 +655,7 @@ func _close_lighting_selector() -> void:
 func _show_vehicle_selector() -> void:
 	_vehicle_return = _mode
 	_mode = Mode.VEHICLE
-	var rows := _center_menu("选择赛车", 860)
+	var rows := _center_menu(GameText.text("选择赛车"), 860)
 	var selector := VehicleSelector.new()
 	selector.name = "VehicleSelector"
 	rows.add_child(selector)
@@ -649,24 +681,24 @@ func _close_vehicle_selector() -> void:
 func _show_motion_settings() -> void:
 	_motion_return = _mode
 	_mode = Mode.MOTION
-	var rows := _center_menu("手柄与体感", 560)
+	var rows := _center_menu(GameText.text("手柄与体感"), 560)
 	_pad_status = Ui.label(rows, Gamepad.connected_summary(), 18, Ui.GREEN)
 	_pad_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pad_live = Ui.label(rows, Gamepad.live_readout(), 16, Ui.TEXT)
 	if OS.get_name() == "macOS":
-		var mac_note := Ui.label(rows, "Mac：Xbox 手柄请在“系统设置 → 蓝牙”中配对（macOS 不支持 Xbox 有线连接）。若在 Godot 编辑器中运行，请关闭“嵌入游戏”后再试。", 15, Ui.MUTED)
+		var mac_note := Ui.label(rows, GameText.text("Mac：Xbox 手柄请在“系统设置 → 蓝牙”中配对（macOS 不支持 Xbox 有线连接）。若在 Godot 编辑器中运行，请关闭“嵌入游戏”后再试。"), 15, Ui.MUTED)
 		mac_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	elif DeviceProfile.is_steamos():
-		var deck_note := Ui.label(rows, "SteamOS：在游戏模式中请使用 Steam 输入的默认手柄配置（Xbox 布局）。体感转向需要在 Steam 中把陀螺仪映射为手柄输入后才能使用。", 15, Ui.MUTED)
+		var deck_note := Ui.label(rows, GameText.text("SteamOS：在游戏模式中请使用 Steam 输入的默认手柄配置（Xbox 布局）。体感转向需要在 Steam 中把陀螺仪映射为手柄输入后才能使用。"), 15, Ui.MUTED)
 		deck_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vibration_toggle = Ui.menu_button(rows, "", _toggle_vibration)
-	var instructions := Ui.label(rows, "体感转向：像转方向盘一样扭动掌机。按平常姿势握住后，用 R3 / G 校准中位。", 16, Ui.MUTED)
+	var instructions := Ui.label(rows, GameText.text("体感转向：像转方向盘一样扭动掌机。按平常姿势握住后，用 R3 / G 校准中位。"), 16, Ui.MUTED)
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_motion_status = Ui.label(rows, "", 17, Ui.GREEN)
 	_motion_toggle = Ui.menu_button(rows, "", _toggle_motion)
-	var recenter := Ui.menu_button(rows, "校准中位", _recenter_motion)
+	var recenter := Ui.menu_button(rows, GameText.text("校准中位"), _recenter_motion)
 	_motion_invert = Ui.menu_button(rows, "", _invert_motion)
-	var back := Ui.menu_button(rows, "返回", _close_motion_settings)
+	var back := Ui.menu_button(rows, GameText.text("返回"), _close_motion_settings)
 	Ui.link_vertical_buttons([_vibration_toggle, _motion_toggle, recenter, _motion_invert, back])
 	_refresh_motion_settings()
 	_vibration_toggle.grab_focus()
@@ -698,7 +730,7 @@ func _invert_motion() -> void:
 func _recenter_motion() -> void:
 	_motion.recenter()
 	if is_instance_valid(_motion_status) and _motion.state == MotionSteering.State.READY:
-		_motion_status.text = "中位已校准"
+		_motion_status.text = GameText.text("中位已校准")
 
 
 func _save_motion_settings() -> void:
@@ -718,15 +750,15 @@ func _toggle_vibration() -> void:
 func _refresh_motion_settings() -> void:
 	if not is_instance_valid(_motion_status):
 		return
-	_vibration_toggle.text = "手柄震动    开启" if Gamepad.vibration else "手柄震动    关闭"
-	_motion_toggle.text = "体感转向    开启" if _motion.enabled else "体感转向    关闭"
-	_motion_invert.text = "转向方向    反转" if _motion.reversed else "转向方向    正常"
+	_vibration_toggle.text = GameText.text("手柄震动    开启") if Gamepad.vibration else GameText.text("手柄震动    关闭")
+	_motion_toggle.text = GameText.text("体感转向    开启") if _motion.enabled else GameText.text("体感转向    关闭")
+	_motion_invert.text = GameText.text("转向方向    反转") if _motion.reversed else GameText.text("转向方向    正常")
 	match _motion.state:
-		MotionSteering.State.OFF: _motion_status.text = "开启后检测体感传感器"
-		MotionSteering.State.SEARCHING: _motion_status.text = "正在检测传感器"
-		MotionSteering.State.UNAVAILABLE: _motion_status.text = "未检测到可用的传感器"
-		MotionSteering.State.HOLD_UPRIGHT: _motion_status.text = "请把屏幕朝向自己，再校准中位"
-		MotionSteering.State.READY: _motion_status.text = "传感器已连接"
+		MotionSteering.State.OFF: _motion_status.text = GameText.text("开启后检测体感传感器")
+		MotionSteering.State.SEARCHING: _motion_status.text = GameText.text("正在检测传感器")
+		MotionSteering.State.UNAVAILABLE: _motion_status.text = GameText.text("未检测到可用的传感器")
+		MotionSteering.State.HOLD_UPRIGHT: _motion_status.text = GameText.text("请把屏幕朝向自己，再校准中位")
+		MotionSteering.State.READY: _motion_status.text = GameText.text("传感器已连接")
 
 
 func _show_results(total: float) -> void:
@@ -753,21 +785,21 @@ func _show_results(total: float) -> void:
 	var data: Dictionary = Courses.DATA[_loaded]
 	var target := _silver_target(_loaded)
 	var medal := Courses.medal_for(total, target)
-	var rows := _center_menu("比赛完成", 560)
+	var rows := _center_menu(GameText.text("比赛完成"), 560)
 	_add_race_position(rows)
-	Ui.label(rows, "%s   %s" % [Courses.MEDAL_NAMES[medal], Courses.time_text(total)], 44, Courses.MEDAL_COLORS[medal])
-	Ui.label(rows, "%s · %s · %s" % [data.name, Vehicles.DATA[_vehicle].name, WeatherModes.NAMES[_weather_mode]], 18, Ui.MUTED)
-	Ui.label(rows, "驾驶分 %d / 100    违规 %d 次" % [_race.road_score, _race.violation_count], 19, Ui.TEXT)
-	Ui.label(rows, "实际用时 %s    罚时 +%.1f 秒" % [
+	Ui.label(rows, "%s   %s" % [GameText.text(Courses.MEDAL_NAMES[medal]), Courses.time_text(total)], 44, Courses.MEDAL_COLORS[medal])
+	Ui.label(rows, "%s · %s · %s" % [GameText.text(data.name), GameText.text(Vehicles.DATA[_vehicle].name), GameText.text(WeatherModes.NAMES[_weather_mode])], 18, Ui.MUTED)
+	Ui.label(rows, GameText.text("驾驶分 %d / 100    违规 %d 次") % [_race.road_score, _race.violation_count], 19, Ui.TEXT)
+	Ui.label(rows, GameText.text("实际用时 %s    罚时 +%.1f 秒") % [
 		Courses.time_text(_race.elapsed_seconds()), _race.penalty_seconds()], 17, Ui.MUTED)
 	if medal != Courses.Medal.GOLD:
 		var next_target := Courses.gold_target(target) if medal == Courses.Medal.SILVER else target
-		Ui.label(rows, "距%s还差 %s" % [Courses.MEDAL_NAMES[medal + 1], Courses.time_text(total - next_target)], 17, Ui.MUTED)
-	var caption := "刷新个人纪录" if new_record else "个人纪录  %s" % Courses.time_text(old_record)
+		Ui.label(rows, GameText.text("距%s还差 %s") % [GameText.text(Courses.MEDAL_NAMES[medal + 1]), Courses.time_text(total - next_target)], 17, Ui.MUTED)
+	var caption := GameText.text("刷新个人纪录") if new_record else GameText.text("个人纪录  %s") % Courses.time_text(old_record)
 	Ui.label(rows, caption, 18, Ui.GREEN)
 	_add_result_splits(rows, splits, reference)
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "再跑一次", _restart), Ui.menu_button(rows, "更换赛道", _show_selector),
+		Ui.menu_button(rows, GameText.text("再跑一次"), _restart), Ui.menu_button(rows, GameText.text("更换赛道"), _show_selector),
 	]
 	Ui.link_vertical_buttons(buttons)
 	buttons[0].grab_focus()
@@ -790,18 +822,18 @@ func _show_challenge_results(reason: String) -> void:
 		_race.set_record(elapsed, splits)
 	else:
 		_save_world_progress()
-	var rows := _center_menu("挑战完成" if passed else "挑战未通过", 560)
-	Ui.label(rows, _race.challenge.profile.title, 20, Ui.MUTED)
+	var rows := _center_menu(GameText.text("挑战完成") if passed else GameText.text("挑战未通过"), 560)
+	Ui.label(rows, GameText.text(_race.challenge.profile.title), 20, Ui.MUTED)
 	if passed:
 		var medal: int = _race.challenge.medal(elapsed)
-		Ui.label(rows, "%s   %s" % [Courses.MEDAL_NAMES[medal], Courses.time_text(elapsed)], 36, Courses.MEDAL_COLORS[medal])
-		Ui.label(rows, "零违规  ·  刷新挑战纪录" if new_record else "零违规  ·  纪录 %s" % Courses.time_text(previous), 18, Ui.GREEN)
+		Ui.label(rows, "%s   %s" % [GameText.text(Courses.MEDAL_NAMES[medal]), Courses.time_text(elapsed)], 36, Courses.MEDAL_COLORS[medal])
+		Ui.label(rows, GameText.text("零违规  ·  刷新挑战纪录") if new_record else GameText.text("零违规  ·  纪录 %s") % Courses.time_text(previous), 18, Ui.GREEN)
 	else:
 		Ui.label(rows, reason, 23, Color("ffaa9d"))
-		Ui.label(rows, "用时 %s  ·  挑战纪录 %s" % [Courses.time_text(elapsed), Courses.time_text(previous)], 17, Ui.MUTED)
+		Ui.label(rows, GameText.text("用时 %s  ·  挑战纪录 %s") % [Courses.time_text(elapsed), Courses.time_text(previous)], 17, Ui.MUTED)
 	_add_result_splits(rows, splits, reference)
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "再试一次", _restart), Ui.menu_button(rows, "挑战列表", _show_challenges),
+		Ui.menu_button(rows, GameText.text("再试一次"), _restart), Ui.menu_button(rows, GameText.text("挑战列表"), _show_challenges),
 	]
 	Ui.link_vertical_buttons(buttons)
 	buttons[0].grab_focus()
@@ -818,18 +850,18 @@ func _show_journey_results(report: Dictionary) -> void:
 		_save_settings()
 	else:
 		_save_world_progress()
-	var rows := _center_menu("远行结束", 496)
+	var rows := _center_menu(GameText.text("远行结束"), 496)
 	Ui.label(rows, report.rating, 39, Color("ffd387"))
 	Ui.label(rows, report.reason, 19, Color("ffab97"))
-	Ui.label(rows, "%d 分" % report.score, 41)
-	Ui.label(rows, "刷新最高分" if new_record else "最高分  %d" % best, 18, Ui.GREEN)
-	Ui.label(rows, "里程 %.2f mi   地貌 %d 段   用时 %s" % [
+	Ui.label(rows, GameText.text("%d 分") % report.score, 41)
+	Ui.label(rows, GameText.text("刷新最高分") if new_record else GameText.text("最高分  %d") % best, 18, Ui.GREEN)
+	Ui.label(rows, GameText.text("里程 %.2f mi   地貌 %d 段   用时 %s") % [
 		Units.miles(report.distance), report.sections, Courses.time_text(report.time)], 18, Ui.MUTED)
-	Ui.label(rows, "碰撞 %d 次   违规 %d 次   安全超车 %d 次" % [
+	Ui.label(rows, GameText.text("碰撞 %d 次   违规 %d 次   安全超车 %d 次") % [
 		report.collisions, report.violations, report.overtakes], 18, Ui.MUTED)
-	Ui.label(rows, "最高守规连击  ×%.2f" % report.get("best_multiplier", 1.0), 18, Ui.GREEN)
+	Ui.label(rows, GameText.text("最高守规连击  ×%.2f") % report.get("best_multiplier", 1.0), 18, Ui.GREEN)
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "再次出发", _restart), Ui.menu_button(rows, "返回主菜单", _show_home),
+		Ui.menu_button(rows, GameText.text("再次出发"), _restart), Ui.menu_button(rows, GameText.text("返回主菜单"), _show_home),
 	]
 	Ui.link_vertical_buttons(buttons)
 	buttons[0].grab_focus()
@@ -850,16 +882,16 @@ func _show_daily_results(total: float) -> void:
 		_race.set_ghost(ghost)
 	else:
 		_save_world_progress()
-	var rows := _center_menu("每日挑战完成", 560)
+	var rows := _center_menu(GameText.text("每日挑战完成"), 560)
 	_add_race_position(rows)
 	Ui.label(rows, Courses.time_text(total), 44, Color("ffd387"))
-	Ui.label(rows, "%s · %s · %s · %s" % [Courses.DATA[preset.course].name, Vehicles.DATA[preset.vehicle].name,
-		WeatherModes.NAMES[preset.weather], LightingModes.NAMES[preset.lighting]], 18, Ui.MUTED)
-	Ui.label(rows, "驾驶分 %d / 100    违规 %d 次" % [_race.road_score, _race.violation_count], 19, Ui.TEXT)
-	Ui.label(rows, "刷新今日最佳" if new_record else "今日最佳  %s" % Courses.time_text(best), 18, Ui.GREEN)
-	Ui.label(rows, "完成每日挑战的天数计入奖牌点数，可解锁新车漆。", 16, Ui.MUTED)
+	Ui.label(rows, "%s · %s · %s · %s" % [GameText.text(Courses.DATA[preset.course].name), GameText.text(Vehicles.DATA[preset.vehicle].name),
+		GameText.text(WeatherModes.NAMES[preset.weather]), GameText.text(LightingModes.NAMES[preset.lighting])], 18, Ui.MUTED)
+	Ui.label(rows, GameText.text("驾驶分 %d / 100    违规 %d 次") % [_race.road_score, _race.violation_count], 19, Ui.TEXT)
+	Ui.label(rows, GameText.text("刷新今日最佳") if new_record else GameText.text("今日最佳  %s") % Courses.time_text(best), 18, Ui.GREEN)
+	Ui.label(rows, GameText.text("完成每日挑战的天数计入奖牌点数，可解锁新车漆。"), 16, Ui.MUTED)
 	var buttons: Array[Button] = [
-		Ui.menu_button(rows, "再跑一次", _restart), Ui.menu_button(rows, "返回主菜单", _show_home),
+		Ui.menu_button(rows, GameText.text("再跑一次"), _restart), Ui.menu_button(rows, GameText.text("返回主菜单"), _show_home),
 	]
 	Ui.link_vertical_buttons(buttons)
 	buttons[0].grab_focus()
@@ -871,7 +903,7 @@ func _add_race_position(rows: VBoxContainer) -> void:
 		return
 	var colors := [Color("ffd675"), Color("c5dbf3"), Color("e2a376")]
 	var color: Color = colors[position - 1] if position <= colors.size() else Ui.MUTED
-	Ui.label(rows, "第 %d 名  /  %d 辆赛车" % [position, _race.racer_count()], 30, color)
+	Ui.label(rows, GameText.text("第 %d 名  /  %d 辆赛车") % [position, _race.racer_count()], 30, color)
 
 
 func _start_daily() -> void:
@@ -911,7 +943,7 @@ func _ghost(id: StringName) -> Dictionary:
 
 
 func _rivals_caption() -> String:
-	return "对手赛车    %s" % ("3 名 · 发车倒计时" if _rivals_on else "关闭 · 单人计时")
+	return GameText.text("对手赛车    %s") % (GameText.text("3 名 · 发车倒计时") if _rivals_on else GameText.text("关闭 · 单人计时"))
 
 
 func _toggle_rivals() -> void:
@@ -951,15 +983,15 @@ func _show_paint_selector() -> void:
 	var menu := _panel(430)
 	menu.position = Vector2(26, 26)
 	var rows := _rows(menu, 7)
-	Ui.label(rows, "车漆涂装", 33, Ui.GREEN)
+	Ui.label(rows, GameText.text("车漆涂装"), 33, Ui.GREEN)
 	var points := _medal_points()
-	var summary := Ui.label(rows, "奖牌点数 %d    铜 1 · 银 2 · 金 3 · 每日挑战 1" % points, 16, Ui.MUTED)
+	var summary := Ui.label(rows, GameText.text("奖牌点数 %d    铜 1 · 银 2 · 金 3 · 每日挑战 1") % points, 16, Ui.MUTED)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var buttons: Array[Button] = []
 	for index in range(Vehicles.LIVERIES.size()):
 		var scheme: Dictionary = Vehicles.LIVERIES[index]
 		var unlocked: bool = points >= scheme.points
-		var caption: String = scheme.name if unlocked else "%s    需要 %d 点" % [scheme.name, scheme.points]
+		var caption: String = GameText.text(scheme.name) if unlocked else GameText.text("%s    需要 %d 点") % [GameText.text(scheme.name), scheme.points]
 		if index == _livery:
 			caption += "    ✓"
 		var button := Ui.menu_button(rows, caption, _select_livery.bind(index, unlocked), 42)
@@ -968,9 +1000,9 @@ func _show_paint_selector() -> void:
 		button.focus_entered.connect(_preview_livery.bind(index))
 		button.mouse_entered.connect(button.grab_focus)
 		buttons.append(button)
-	buttons.append(Ui.menu_button(rows, "返回", _close_paint_selector, 42))
+	buttons.append(Ui.menu_button(rows, GameText.text("返回"), _close_paint_selector, 42))
 	Ui.link_vertical_buttons(buttons)
-	Ui.label(rows, "跑出奖牌、完成挑战解锁更多车漆。", 15, Ui.MUTED)
+	Ui.label(rows, GameText.text("跑出奖牌、完成挑战解锁更多车漆。"), 15, Ui.MUTED)
 	buttons[_livery].grab_focus()
 
 
@@ -1000,7 +1032,7 @@ func _journey_record() -> int:
 func _add_result_splits(parent: Control, splits: PackedFloat32Array, reference: PackedFloat32Array) -> void:
 	if splits.is_empty():
 		return
-	Ui.label(parent, "分段用时", 17, Ui.MUTED)
+	Ui.label(parent, GameText.text("分段用时"), 17, Ui.MUTED)
 	var table := GridContainer.new()
 	table.columns = 4
 	table.add_theme_constant_override("h_separation", 15)
@@ -1012,7 +1044,7 @@ func _add_result_splits(parent: Control, splits: PackedFloat32Array, reference: 
 		Ui.label(item, "%d   %s" % [index + 1, Courses.time_text(splits[index])], 17)
 		if index < reference.size():
 			var difference := splits[index] - reference[index]
-			Ui.label(item, "%+.2f 秒" % difference, 15, Ui.GREEN if difference <= 0.0 else Color("ffaa9d"))
+			Ui.label(item, GameText.text("%+.2f 秒") % difference, 15, Ui.GREEN if difference <= 0.0 else Color("ffaa9d"))
 
 
 func _record(id: StringName) -> float:
@@ -1065,12 +1097,12 @@ func _open_fullscreen_window() -> void:
 	if process > 0:
 		_quit_game()
 	elif is_instance_valid(_power_label):
-		_power_label.text = "无法打开独立窗口"
+		_power_label.text = GameText.text("无法打开独立窗口")
 
 
 func _show_embedded_hint(rows: VBoxContainer) -> void:
 	if DisplayServer.get_name() == "embedded":
-		Ui.label(rows, "全屏请在独立游戏窗口中切换", 17, Ui.MUTED)
+		Ui.label(rows, GameText.text("全屏请在独立游戏窗口中切换"), 17, Ui.MUTED)
 
 
 func _toggle_power_mode() -> void:
@@ -1087,7 +1119,7 @@ func _apply_power_mode() -> void:
 
 func _update_power_label() -> void:
 	if is_instance_valid(_power_label):
-		_power_label.text = "X / P  画面模式    %s" % DeviceProfile.label(_performance)
+		_power_label.text = GameText.text("X / P  画面模式    %s") % DeviceProfile.label(_performance)
 
 
 func _clear_overlay() -> void:
