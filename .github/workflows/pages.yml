@@ -38,6 +38,7 @@ jobs:
           test -s builds/web/index.wasm
           test -s builds/web/index.pck
           cp -R licenses builds/web/licenses
+          cp racing_prototype/fonts/OFL.txt builds/web/licenses/FONT_OFL.txt
           cp racing_prototype/art/CREDITS.txt builds/web/licenses/ART-CREDITS.txt
       - uses: actions/upload-pages-artifact@v3
         with:
