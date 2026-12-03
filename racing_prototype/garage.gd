@@ -297,8 +297,6 @@ func _show_home() -> void:
 	buttons.append(Ui.menu_button(rows, GameText.text("语言 / Language"), _show_language_settings, 36))
 	buttons.append(Ui.menu_button(rows, GameText.text("退出游戏"), _quit_game, 36))
 	Ui.link_vertical_buttons(buttons)
-	_power_label = Ui.label(rows, "", 17, Ui.MUTED)
-	_update_power_label()
 	buttons[0].grab_focus()
 
 	var overview := _panel(360)
@@ -318,6 +316,9 @@ func _show_home() -> void:
 	var daily_line := GameText.text("每日挑战  %s · %s · %s") % [GameText.text(WeatherModes.NAMES[daily.weather]), GameText.text(LightingModes.NAMES[daily.lighting]),
 		GameText.text("今日最佳 %s") % Courses.time_text(today) if is_finite(today) else GameText.text("今日未完成")]
 	Ui.label(detail, daily_line, 16, Ui.MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_power_label = Ui.label(detail, "", 17, Ui.MUTED)
+	_power_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_update_power_label()
 
 
 func _show_language_settings() -> void:
